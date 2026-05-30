@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Outfit", sans-serif;
+  --font-serif: "Playfair Display", serif;
+  
+  --color-emerald-neon: #10B981;
+  --color-dark-bg: #0B0F19;
+  --color-dark-card: #151C2C;
+  --color-dark-card-border: #1E293B;
+  
+  --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-glow: glow-pulse 2s ease-in-out infinite;
+}
+
+@keyframes glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.6);
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B0F19;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1E293B;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #10B981;
+}
+
+/* UI Utilities */
+.glass-panel {
+  background: rgba(21, 28, 44, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.glass-panel-active {
+  background: rgba(16, 185, 129, 0.05);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  box-shadow: 0 0 15px rgba(16, 185, 129, 0.15);
+}
+
+.neon-border-green {
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+}
+
+.neon-border-yellow {
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
+}
+
+.neon-text-green {
+  text-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+}
+
+.neon-text-yellow {
+  text-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+}
+
+/* Custom classes for animations */
+.table-glow-active {
+  animation: glow-pulse 2s ease-in-out infinite;
+}
+
+.table-glow-warning {
+  animation: glow-warning-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes glow-warning-pulse {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.6);
+  }
+}

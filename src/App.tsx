@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { 
-  Play, Square, RefreshCw, Coffee, Shield, 
+  Play, Square, RefreshCw, Coffee, 
   Wifi, User, DollarSign, Clock, Layers, 
   CheckCircle, Plus, Minus, Trash2, Zap,
-  Bell, FileText, Send, HelpCircle
+  Bell, FileText, Search, Package, Sparkles
 } from 'lucide-react';
 
 // Interfaces
@@ -12,6 +12,7 @@ interface FBItem {
   name: string;
   category: 'food' | 'beverage' | 'snack';
   price: number;
+  stock: number; // Simulated Stock
 }
 
 interface OrderItem {
@@ -37,17 +38,17 @@ interface Table {
   };
 }
 
-// Initial Static Data
-const FB_MENU: FBItem[] = [
-  { id: 'fb1', name: 'Nasi Goreng Gila', category: 'food', price: 45000 },
-  { id: 'fb2', name: 'Mie Goreng Special', category: 'food', price: 38000 },
-  { id: 'fb3', name: 'Chicken Cordon Bleu', category: 'food', price: 65000 },
-  { id: 'fb4', name: 'Ice Lychee Tea', category: 'beverage', price: 25000 },
-  { id: 'fb5', name: 'Es Kopi Susu Aren', category: 'beverage', price: 22000 },
-  { id: 'fb6', name: 'Lemonade Punch', category: 'beverage', price: 28000 },
-  { id: 'fb7', name: 'French Fries Extra Cheese', category: 'snack', price: 30000 },
-  { id: 'fb8', name: 'Crispy Onion Rings', category: 'snack', price: 24000 },
-  { id: 'fb9', name: 'Singkong Goreng Keju', category: 'snack', price: 26000 },
+// Initial Static Data (Expanded F&B with simulated stocks)
+const INITIAL_FB_MENU: FBItem[] = [
+  { id: 'fb1', name: 'Nasi Goreng Gila', category: 'food', price: 45000, stock: 25 },
+  { id: 'fb2', name: 'Mie Goreng Special', category: 'food', price: 38000, stock: 30 },
+  { id: 'fb3', name: 'Chicken Cordon Bleu', category: 'food', price: 65000, stock: 8 },
+  { id: 'fb4', name: 'Ice Lychee Tea', category: 'beverage', price: 25000, stock: 50 },
+  { id: 'fb5', name: 'Es Kopi Susu Aren', category: 'beverage', price: 22000, stock: 40 },
+  { id: 'fb6', name: 'Lemonade Punch', category: 'beverage', price: 28000, stock: 15 },
+  { id: 'fb7', name: 'French Fries Extra Cheese', category: 'snack', price: 30000, stock: 20 },
+  { id: 'fb8', name: 'Crispy Onion Rings', category: 'snack', price: 24000, stock: 12 },
+  { id: 'fb9', name: 'Singkong Goreng Keju', category: 'snack', price: 26000, stock: 0 }, // Out of stock
 ];
 
 const INITIAL_TABLES: Table[] = [
@@ -61,45 +62,19 @@ const INITIAL_TABLES: Table[] = [
   { id: 8, number: 'Meja 08 (VVIP)', type: 'VVIP', ratePerHour: 150000, status: 'AVAILABLE', iotRelayChannel: 8 },
 ];
 
-export default function App() {
-  const [tables, setTables] = useState<Table[]>(() => {
-    // Populate Meja 05 as active initially for demonstrative aesthetics
-    const data = [...INITIAL_TABLES];
-    data[4] = {
-      ...data[4],
-      status: 'OCCUPIED',
-      session: {
-        customerName: 'Ahmad Faisal',
-        startTime: new Date(Date.now() - 42 * 60 * 1000), // played 42 minutes ago
-        billingMode: 'OPEN_TIME',
-        elapsedSeconds: 42 * 60,
-        fbOrders: [
-          { item: FB_MENU[3], quantity: 2 }, // 2 Lychee Tea
-          { item: FB_MENU[6], quantity: 1 }  // 1 French fries
-        ]
-      }
-    };
-    data[5] = {
-      ...data[5],
-      status: 'WARNING',
-      session: {
-        customerName: 'Grup Rian (Limit)',
-        startTime: new Date(Date.now() - 56 * 60 * 1000), // played 56 minutes ago
-        billingMode: 'LIMIT_TIME',
-        limitMinutes: 60, // 60 minutes limit
-        elapsedSeconds: 56 * 60,
-        fbOrders: [
-          { item: FB_MENU[0], quantity: 1 }, // 1 Nasi goreng
-          { item: FB_MENU[4], quantity: 1 }  // 1 Kopi susu
-        ]
-      }
-    };
-    return data;
-  });
+// Deteksi lingkungan Tauri runtime
+const isTauri = typeof window !== 'undefined' && (window as any).__TAURI_INTERNALS__ !== undefined;
 
-  const [selectedTableId, setSelectedTableId] = useState<number>(5); // Meja 5 selected default
+export default function App() {
+  const [tables, setTables] = useState<Table[]>(INITIAL_TABLES);
+  const [fbMenu, setFbMenu] = useState<FBItem[]>(INITIAL_FB_MENU);
+  const [selectedTableId, setSelectedTableId] = useState<number>(5); 
   const [currentTime, setCurrentTime] = useState(new Date());
+  
+  // UI Tabs & Filters
   const [activeTab, setActiveTab] = useState<'session' | 'fb' | 'iot'>('session');
+  const [menuFilter, setMenuFilter] = useState<'all' | 'food' | 'beverage' | 'snack'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Start Session Modal States
   const [isStartModalOpen, setIsStartModalOpen] = useState(false);
@@ -123,18 +98,117 @@ export default function App() {
       id: 'dr1',
       tableNumber: 'Meja 05 (VIP)',
       tableId: 5,
-      items: [{ item: FB_MENU[1], quantity: 1 }, { item: FB_MENU[5], quantity: 1 }] // 1 Mie Goreng, 1 Lemonade
+      items: [{ item: INITIAL_FB_MENU[1], quantity: 1 }, { item: INITIAL_FB_MENU[5], quantity: 1 }] 
     }
   ]);
 
-  // IoT Logs
+  // IoT & DB Sync Status logs
   const [iotLogs, setIotLogs] = useState<string[]>([
-    '[SYSTEM] ESP32 controller connected at local IP 192.168.1.200',
-    '[SYSTEM] Meja 05 LED Light Relay 5 turned ON automatically',
-    '[SYSTEM] Meja 06 LED Light Relay 6 turned ON automatically'
+    '[STARTUP] Memeriksa konektivitas modul lokal...',
+    '[SYSTEM] ESP32 controller terhubung pada port 8080 (MOCK MODE)'
   ]);
+  const [dbStatus, setDbStatus] = useState('Offline (Fallback Memory)');
 
-  // Real-time ticking for sessions & digital clock
+  const logIoT = (msg: string) => {
+    setIotLogs(prev => [`[${new Date().toLocaleTimeString()}] ${msg}`, ...prev.slice(0, 15)]);
+  };
+
+  // 1. Memanggil Tauri IPC SQLite commands
+  const syncFromSQLite = async () => {
+    if (isTauri) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const dbTables = await invoke<any[]>('get_billiard_tables');
+        
+        // Parse SQLite return data into TypeScript Table structs
+        const parsedTables: Table[] = dbTables.map((t: any) => {
+          let sessionObj = undefined;
+          if (t.session) {
+            sessionObj = {
+              customerName: t.session.customerName,
+              startTime: new Date(t.session.startTime),
+              billingMode: t.session.billingMode,
+              limitMinutes: t.session.limitMinutes || undefined,
+              elapsedSeconds: t.session.elapsedSeconds,
+              fbOrders: t.session.fbOrders.map((o: any) => ({
+                item: {
+                  id: o.item.id,
+                  name: o.item.name,
+                  category: o.item.category,
+                  price: o.item.price,
+                  stock: 20 // Default stock helper
+                },
+                quantity: o.quantity
+              }))
+            };
+          }
+
+          return {
+            id: t.id,
+            number: t.number,
+            type: t.type,
+            ratePerHour: t.ratePerHour,
+            status: t.status,
+            iotRelayChannel: t.iotRelayChannel,
+            session: sessionObj
+          };
+        });
+
+        setTables(parsedTables);
+        setDbStatus('Tauri SQLite Lokal (SINKRON)');
+      } catch (err) {
+        console.error("Tauri DB Fetch Error: ", err);
+        setDbStatus('Error Koneksi SQLite');
+      }
+    } else {
+      // Browser Mock Fallback init
+      setDbStatus('Browser Fallback (In-Memory)');
+    }
+  };
+
+  // Muat data dari database SQLite saat startup kasir
+  useEffect(() => {
+    syncFromSQLite();
+
+    // Browser dummy active sessions for initial aesthetics
+    if (!isTauri) {
+      setTables(prev => {
+        const data = [...prev];
+        data[4] = {
+          ...data[4],
+          status: 'OCCUPIED',
+          session: {
+            customerName: 'Ahmad Faisal',
+            startTime: new Date(Date.now() - 42 * 60 * 1000), 
+            billingMode: 'OPEN_TIME',
+            elapsedSeconds: 42 * 60,
+            fbOrders: [
+              { item: INITIAL_FB_MENU[3], quantity: 2 }, 
+              { item: INITIAL_FB_MENU[6], quantity: 1 }  
+            ]
+          }
+        };
+        data[5] = {
+          ...data[5],
+          status: 'WARNING',
+          session: {
+            customerName: 'Grup Rian (Limit)',
+            startTime: new Date(Date.now() - 56 * 60 * 1000), 
+            billingMode: 'LIMIT_TIME',
+            limitMinutes: 60, 
+            elapsedSeconds: 56 * 60,
+            fbOrders: [
+              { item: INITIAL_FB_MENU[0], quantity: 1 }, 
+              { item: INITIAL_FB_MENU[4], quantity: 1 }  
+            ]
+          }
+        };
+        return data;
+      });
+    }
+  }, []);
+
+  // Real-time ticking for active timers
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTime(new Date());
@@ -146,18 +220,15 @@ export default function App() {
           const nextElapsed = t.session.elapsedSeconds + 1;
           let nextStatus = t.status;
 
-          // Handle countdown alert for limit mode
           if (t.session.billingMode === 'LIMIT_TIME' && t.session.limitMinutes) {
             const remainingSeconds = (t.session.limitMinutes * 60) - nextElapsed;
             if (remainingSeconds <= 0) {
-              // Auto turn off light simulator and change state
               nextStatus = 'WARNING';
-              // Trigger auto log once
               if (remainingSeconds === 0) {
-                logIoT(`[AUTO] Meja ${t.number.substring(5)} limit-time expired. Sending relay OFF command.`);
+                logIoT(`[AUTO-WARN] Meja ${t.number.substring(5)} limit waktu berakhir.`);
+                triggerIoT(t.iotRelayChannel, 'OFF'); // Auto matikan lampu meja
               }
             } else if (remainingSeconds <= 300) {
-              // less than 5 minutes
               nextStatus = 'WARNING';
             }
           }
@@ -177,8 +248,32 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  const logIoT = (msg: string) => {
-    setIotLogs(prev => [`[${new Date().toLocaleTimeString()}] ${msg}`, ...prev.slice(0, 15)]);
+  // Helper pemicu ESP32 relay (Tauri command / Browser fallback)
+  const triggerIoT = async (channel: number, state: 'ON' | 'OFF') => {
+    logIoT(`[API-COMMAND] Mengirim sinyal ${state} ke lampu Meja ${channel}...`);
+    
+    // Kirim request ke ESP32 local server (Simulator)
+    try {
+      if (isTauri) {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('toggle_iot_relay', { ip: '127.0.0.1:8080', channel, state });
+        logIoT(`[ESP32] Sukses memicu sakelar relai Channel ${channel} -> ${state}`);
+      } else {
+        // Browser fetch fallback ke simulator lokal
+        const res = await fetch('http://localhost:8080/api/relay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channel, state })
+        });
+        if (res.ok) {
+          logIoT(`[SIMULASI-HTTP] Berhasil mentransmisikan sakelar Channel ${channel} -> ${state}`);
+        } else {
+          throw new Error("HTTP Mock Offline");
+        }
+      }
+    } catch (e) {
+      logIoT(`[IOT-WARN] ESP32 Channel ${channel} tidak merespons (Offline). Bypass bypass untuk simulasi.`);
+    }
   };
 
   const selectedTable = tables.find(t => t.id === selectedTableId)!;
@@ -204,55 +299,94 @@ export default function App() {
     setIsStartModalOpen(true);
   };
 
-  const handleStartSession = () => {
+  const handleStartSession = async () => {
     if (!startTableId) return;
 
-    setTables(prev => prev.map(t => {
-      if (t.id !== startTableId) return t;
+    const targetTable = tables.find(t => t.id === startTableId)!;
+    const limitMins = billingModeInput === 'LIMIT_TIME' ? parseInt(limitHoursInput) * 60 : null;
 
-      logIoT(`[API-COMMAND] Starting billing session on Table ${t.number.substring(5)}. Sending relay ON command.`);
-      logIoT(`[ESP32] Relay Channel ${t.iotRelayChannel} state changed to HIGH (Meja ${t.number.substring(5)} LED Active)`);
-
-      return {
-        ...t,
-        status: 'OCCUPIED',
-        session: {
+    if (isTauri) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('start_billiard_session', {
+          tableId: startTableId,
           customerName: custNameInput || 'Pelanggan Walk-In',
-          startTime: new Date(),
           billingMode: billingModeInput,
-          limitMinutes: billingModeInput === 'LIMIT_TIME' ? parseInt(limitHoursInput) * 60 : undefined,
-          elapsedSeconds: 0,
-          fbOrders: []
-        }
-      };
-    }));
+          limitMinutes: limitMins
+        });
+        triggerIoT(targetTable.iotRelayChannel, 'ON');
+        await syncFromSQLite();
+      } catch (err) {
+        console.error(err);
+      }
+    } else {
+      // Browser Mock
+      setTables(prev => prev.map(t => {
+        if (t.id !== startTableId) return t;
+        triggerIoT(t.iotRelayChannel, 'ON');
+        return {
+          ...t,
+          status: 'OCCUPIED',
+          session: {
+            customerName: custNameInput || 'Pelanggan Walk-In',
+            startTime: new Date(),
+            billingMode: billingModeInput,
+            limitMinutes: limitMins || undefined,
+            elapsedSeconds: 0,
+            fbOrders: []
+          }
+        };
+      }));
+    }
 
     setIsStartModalOpen(false);
   };
 
-  const handleStopSession = (tableId: number) => {
-    setTables(prev => prev.map(t => {
-      if (t.id !== tableId) return t;
+  const handleStopSession = async (tableId: number) => {
+    const targetTable = tables.find(t => t.id === tableId)!;
+    const cost = calculateTableCost(targetTable);
 
-      logIoT(`[API-COMMAND] Stopping session on Table ${t.number.substring(5)}. Sending relay OFF command.`);
-      logIoT(`[ESP32] Relay Channel ${t.iotRelayChannel} state changed to LOW (Meja ${t.number.substring(5)} LED Red)`);
-
-      return {
-        ...t,
-        status: 'CLEANING',
-        session: undefined
-      };
-    }));
+    if (isTauri) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('stop_billiard_session', {
+          tableId,
+          durationCost: cost
+        });
+        triggerIoT(targetTable.iotRelayChannel, 'OFF');
+        await syncFromSQLite();
+      } catch (err) {
+        console.error(err);
+      }
+    } else {
+      // Browser Mock
+      setTables(prev => prev.map(t => {
+        if (t.id !== tableId) return t;
+        triggerIoT(t.iotRelayChannel, 'OFF');
+        return {
+          ...t,
+          status: 'CLEANING',
+          session: undefined
+        };
+      }));
+    }
   };
 
-  const handleSetAvailable = (tableId: number) => {
-    setTables(prev => prev.map(t => {
-      if (t.id !== tableId) return t;
-      return {
-        ...t,
-        status: 'AVAILABLE'
-      };
-    }));
+  const handleSetAvailable = async (tableId: number) => {
+    if (isTauri) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('clear_table_cleaning', { tableId });
+        await syncFromSQLite();
+      } catch (err) {
+        console.error(err);
+      }
+    } else {
+      setTables(prev => prev.map(t => {
+        if (t.id !== tableId) return t;
+        return { ...t, status: 'AVAILABLE' };
+      }));
+    }
   };
 
   // Transfer Table Action
@@ -261,72 +395,155 @@ export default function App() {
     setIsTransferModalOpen(true);
   };
 
-  const handleTransferTable = () => {
+  const handleTransferTable = async () => {
     if (!transferTargetId || !selectedTable.session) return;
 
     const sessionData = { ...selectedTable.session };
-    const oldTableNum = selectedTable.number;
     const targetTable = tables.find(t => t.id === transferTargetId)!;
 
-    setTables(prev => prev.map(t => {
-      // Deactivate old table
-      if (t.id === selectedTableId) {
-        logIoT(`[TRANSFER] Moving active session from Table ${t.number.substring(5)} to Table ${targetTable.number.substring(5)}.`);
-        logIoT(`[ESP32] Relay Channel ${t.iotRelayChannel} state changed to LOW (Lampu Off)`);
-        return {
-          ...t,
-          status: 'CLEANING',
-          session: undefined
-        };
+    if (isTauri) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        // Tutup meja lama
+        await invoke('stop_billiard_session', {
+          tableId: selectedTableId,
+          durationCost: calculateTableCost(selectedTable)
+        });
+        triggerIoT(selectedTable.iotRelayChannel, 'OFF');
+
+        // Buka meja baru
+        await invoke('start_billiard_session', {
+          tableId: transferTargetId,
+          customerName: sessionData.customerName,
+          billingMode: sessionData.billingMode,
+          limitMinutes: sessionData.limitMinutes || null
+        });
+        triggerIoT(targetTable.iotRelayChannel, 'ON');
+
+        // Simpan F&B ke sesi baru
+        if (sessionData.fbOrders.length > 0) {
+          const mappedOrders = sessionData.fbOrders.map(o => ({
+            item: {
+              id: o.item.id,
+              name: o.item.name,
+              category: o.item.category,
+              price: o.item.price
+            },
+            quantity: o.quantity
+          }));
+          await invoke('save_fb_orders', {
+            tableId: transferTargetId,
+            orders: mappedOrders,
+            totalCost: calculateFBCost(selectedTable)
+          });
+        }
+
+        await syncFromSQLite();
+      } catch (err) {
+        console.error(err);
       }
-      // Activate target table
-      if (t.id === transferTargetId) {
-        logIoT(`[ESP32] Relay Channel ${t.iotRelayChannel} state changed to HIGH (Lampu On)`);
-        return {
-          ...t,
-          status: 'OCCUPIED',
-          session: sessionData
-        };
-      }
-      return t;
-    }));
+    } else {
+      // Browser Mock
+      setTables(prev => prev.map(t => {
+        if (t.id === selectedTableId) {
+          triggerIoT(t.iotRelayChannel, 'OFF');
+          return { ...t, status: 'CLEANING', session: undefined };
+        }
+        if (t.id === transferTargetId) {
+          triggerIoT(t.iotRelayChannel, 'ON');
+          return { ...t, status: 'OCCUPIED', session: sessionData };
+        }
+        return t;
+      }));
+    }
 
     setSelectedTableId(transferTargetId);
     setIsTransferModalOpen(false);
     setTransferTargetId(null);
   };
 
+  // Sync F&B changes to SQLite helper
+  const syncFBOrdersToDb = async (tableId: number, orders: OrderItem[]) => {
+    if (isTauri) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const mappedOrders = orders.map(o => ({
+          item: {
+            id: o.item.id,
+            name: o.item.name,
+            category: o.item.category,
+            price: o.item.price
+          },
+          quantity: o.quantity
+        }));
+        const total = orders.reduce((sum, o) => sum + (o.item.price * o.quantity), 0);
+        await invoke('save_fb_orders', { tableId, orders: mappedOrders, totalCost: total });
+      } catch (err) {
+        console.error("Failed to save F&B orders: ", err);
+      }
+    }
+  };
+
   // F&B Actions
   const handleAddFBItem = (item: FBItem) => {
-    if (!selectedTable.session) return;
+    if (!selectedTable.session || item.stock <= 0) return;
 
-    setTables(prev => prev.map(t => {
-      if (t.id !== selectedTableId || !t.session) return t;
-
-      const existingIndex = t.session.fbOrders.findIndex(order => order.item.id === item.id);
-      let updatedOrders = [...t.session.fbOrders];
-
-      if (existingIndex >= 0) {
-        updatedOrders[existingIndex] = {
-          ...updatedOrders[existingIndex],
-          quantity: updatedOrders[existingIndex].quantity + 1
-        };
-      } else {
-        updatedOrders.push({ item, quantity: 1 });
+    // Kurangi stok simulasi di UI
+    setFbMenu(prev => prev.map(m => {
+      if (m.id === item.id) {
+        return { ...m, stock: Math.max(0, m.stock - 1) };
       }
-
-      return {
-        ...t,
-        session: {
-          ...t.session,
-          fbOrders: updatedOrders
-        }
-      };
+      return m;
     }));
+
+    setTables(prev => {
+      const updated = prev.map(t => {
+        if (t.id !== selectedTableId || !t.session) return t;
+
+        const existingIndex = t.session.fbOrders.findIndex(order => order.item.id === item.id);
+        let updatedOrders = [...t.session.fbOrders];
+
+        if (existingIndex >= 0) {
+          updatedOrders[existingIndex] = {
+            ...updatedOrders[existingIndex],
+            quantity: updatedOrders[existingIndex].quantity + 1
+          };
+        } else {
+          updatedOrders.push({ item, quantity: 1 });
+        }
+
+        // Jalankan background sync ke SQLite
+        syncFBOrdersToDb(selectedTableId, updatedOrders);
+
+        return {
+          ...t,
+          session: {
+            ...t.session,
+            fbOrders: updatedOrders
+          }
+        };
+      });
+      return updated;
+    });
   };
 
   const handleUpdateFBQty = (itemId: string, increment: boolean) => {
     if (!selectedTable.session) return;
+
+    const targetItem = fbMenu.find(m => m.id === itemId)!;
+
+    if (increment && targetItem.stock <= 0) {
+      alert("Stok barang di inventaris dapur sudah habis!");
+      return;
+    }
+
+    // Update simulated stock
+    setFbMenu(prev => prev.map(m => {
+      if (m.id === itemId) {
+        return { ...m, stock: increment ? m.stock - 1 : m.stock + 1 };
+      }
+      return m;
+    }));
 
     setTables(prev => prev.map(t => {
       if (t.id !== selectedTableId || !t.session) return t;
@@ -338,6 +555,8 @@ export default function App() {
         }
         return order;
       });
+
+      syncFBOrdersToDb(selectedTableId, updatedOrders);
 
       return {
         ...t,
@@ -352,32 +571,22 @@ export default function App() {
   const handleRemoveFBItem = (itemId: string) => {
     if (!selectedTable.session) return;
 
+    const activeOrder = selectedTable.session.fbOrders.find(o => o.item.id === itemId);
+    if (activeOrder) {
+      // Kembalikan stok
+      setFbMenu(prev => prev.map(m => {
+        if (m.id === itemId) {
+          return { ...m, stock: m.stock + activeOrder.quantity };
+        }
+        return m;
+      }));
+    }
+
     setTables(prev => prev.map(t => {
       if (t.id !== selectedTableId || !t.session) return t;
-      return {
-        ...t,
-        session: {
-          ...t.session,
-          fbOrders: t.session.fbOrders.filter(order => order.item.id !== itemId)
-        }
-      };
-    }));
-  };
-
-  // QR Draft Verification
-  const handleApproveDraft = (draftId: string, tableId: number, items: Array<{ item: FBItem; quantity: number }>) => {
-    setTables(prev => prev.map(t => {
-      if (t.id !== tableId || !t.session) return t;
-
-      let updatedOrders = [...t.session.fbOrders];
-      items.forEach(dItem => {
-        const existingIndex = updatedOrders.findIndex(order => order.item.id === dItem.item.id);
-        if (existingIndex >= 0) {
-          updatedOrders[existingIndex].quantity += dItem.quantity;
-        } else {
-          updatedOrders.push({ item: dItem.item, quantity: dItem.quantity });
-        }
-      });
+      const updatedOrders = t.session.fbOrders.filter(order => order.item.id !== itemId);
+      
+      syncFBOrdersToDb(selectedTableId, updatedOrders);
 
       return {
         ...t,
@@ -387,9 +596,39 @@ export default function App() {
         }
       };
     }));
+  };
+
+  // QR Draft Verification
+  const handleApproveDraft = (draftId: string, tableId: number, items: Array<{ item: FBItem; quantity: number }>) => {
+    setTables(prev => {
+      const updated = prev.map(t => {
+        if (t.id !== tableId || !t.session) return t;
+
+        let updatedOrders = [...t.session.fbOrders];
+        items.forEach(dItem => {
+          const existingIndex = updatedOrders.findIndex(order => order.item.id === dItem.item.id);
+          if (existingIndex >= 0) {
+            updatedOrders[existingIndex].quantity += dItem.quantity;
+          } else {
+            updatedOrders.push({ item: dItem.item, quantity: dItem.quantity });
+          }
+        });
+
+        syncFBOrdersToDb(tableId, updatedOrders);
+
+        return {
+          ...t,
+          session: {
+            ...t.session,
+            fbOrders: updatedOrders
+          }
+        };
+      });
+      return updated;
+    });
 
     setDraftOrders(prev => prev.filter(d => d.id !== draftId));
-    logIoT(`[QR-ORDER] Waitstaff verified & approved F&B items for Table ${tables.find(t => t.id === tableId)!.number.substring(5)}. Sent to KDS.`);
+    logIoT(`[QR-ORDER] Waitstaff menverifikasi pesanan F&B Meja ${tables.find(t => t.id === tableId)!.number.substring(5)}.`);
   };
 
   const handleRejectDraft = (draftId: string) => {
@@ -399,8 +638,6 @@ export default function App() {
   // Bill Calculations
   const calculateTableCost = (table: Table) => {
     if (!table.session) return 0;
-    const elapsedHrs = table.session.elapsedSeconds / 3600;
-    // Calculate per-minute base cost
     const ratePerMin = table.ratePerHour / 60;
     const elapsedMins = Math.ceil(table.session.elapsedSeconds / 60);
     return elapsedMins * ratePerMin;
@@ -411,14 +648,20 @@ export default function App() {
     return table.session.fbOrders.reduce((sum, order) => sum + (order.item.price * order.quantity), 0);
   };
 
+  // Filter & Search Menu F&B
+  const filteredFBMenu = fbMenu.filter(item => {
+    const matchesCategory = menuFilter === 'all' || item.category === menuFilter;
+    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
+
   const tableCost = calculateTableCost(selectedTable);
   const fbCost = calculateFBCost(selectedTable);
   const subtotal = tableCost + fbCost;
-  const tax = subtotal * 0.1; // 10% PB1 tax
-  const service = subtotal * 0.05; // 5% service charge
+  const tax = subtotal * 0.1; 
+  const service = subtotal * 0.05; 
   const grandTotal = subtotal + tax + service;
 
-  // Active Statistics
   const activeTablesCount = tables.filter(t => t.status === 'OCCUPIED' || t.status === 'WARNING').length;
   const occupancyRate = (activeTablesCount / tables.length) * 100;
 
@@ -443,11 +686,11 @@ export default function App() {
         <div className="hidden md:flex items-center gap-6">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1F2937] border border-slate-700/50">
             <Wifi className="w-4 h-4 text-[#10B981]" />
-            <span className="text-xs text-slate-300 font-medium">IoT: Connected (ESP32)</span>
+            <span className="text-xs text-slate-300 font-medium">IoT Hub: Active</span>
           </div>
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1F2937] border border-slate-700/50">
-            <RefreshCw className="w-4 h-4 text-[#10B981] animate-spin" style={{ animationDuration: '6s' }} />
-            <span className="text-xs text-slate-300 font-medium">Cloud Sync: Active</span>
+            <Layers className="w-4 h-4 text-emerald-400" />
+            <span className="text-xs text-slate-300 font-medium font-mono">{dbStatus}</span>
           </div>
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1F2937] border border-slate-700/50">
             <User className="w-4 h-4 text-emerald-400" />
@@ -510,7 +753,7 @@ export default function App() {
       {/* Main Workspace Layout */}
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
         
-        {/* Left Column: Billiard Tables Peta Grid (Col 7) */}
+        {/* Left Column: Billiard Tables Peta Grid */}
         <div className="lg:col-span-7 p-6 border-r border-[#1E293B] overflow-y-auto max-h-[calc(100vh-210px)]">
           
           {/* QR Code Draft Alert Banner */}
@@ -556,9 +799,6 @@ export default function App() {
               <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Limit Hampir Habis
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-                <span className="w-2.5 h-2.5 rounded-full bg-yellow-600"></span> Pembersihan
-              </div>
             </div>
           </div>
 
@@ -572,7 +812,6 @@ export default function App() {
                 ? (table.session.limitMinutes * 60) - table.session.elapsedSeconds
                 : null;
 
-              // Styling states
               let cardStyle = 'glass-panel hover:border-slate-600/50 hover:bg-[#151C2C]/30';
               let neonBorder = '';
               let glowAnimation = '';
@@ -615,7 +854,6 @@ export default function App() {
                       <h3 className="text-xl font-bold font-display text-white mt-1.5">{table.number}</h3>
                     </div>
 
-                    {/* Lamp indicator status */}
                     <div className="flex items-center gap-1.5">
                       <Zap className={`w-4 h-4 ${isActive ? 'text-[#10B981] fill-[#10B981]' : 'text-slate-600'}`} />
                       <span className={`text-[10px] font-bold ${isActive ? 'text-[#10B981]' : 'text-slate-500'}`}>
@@ -624,7 +862,6 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Middle Area: Timer Display */}
                   <div className="my-4">
                     {table.session ? (
                       <div className="flex items-baseline justify-between">
@@ -648,16 +885,11 @@ export default function App() {
                       <p className="text-sm font-semibold text-yellow-500 flex items-center gap-1.5">
                         🧼 Sedang dibersihkan...
                       </p>
-                    ) : table.status === 'MAINTENANCE' ? (
-                      <p className="text-sm font-semibold text-red-500 flex items-center gap-1.5">
-                        🛠️ Meja sedang diservis
-                      </p>
                     ) : (
                       <p className="text-sm text-slate-500 italic font-medium">Meja Kosong (Tersedia)</p>
                     )}
                   </div>
 
-                  {/* Card Footer: Quick Actions */}
                   <div className="border-t border-slate-800/40 pt-3 flex justify-between items-center">
                     <p className="text-xs font-semibold text-[#10B981]">{formatCurrency(table.ratePerHour)}<span className="text-[9px] text-slate-500 font-normal">/jam</span></p>
                     
@@ -681,7 +913,7 @@ export default function App() {
                       >
                         Set Tersedia
                       </button>
-                    ) : table.status === 'AVAILABLE' ? (
+                    ) : (
                       <button 
                         onClick={(e) => {
                           e.stopPropagation();
@@ -691,8 +923,6 @@ export default function App() {
                       >
                         <Play className="w-3 h-3 fill-current" /> Mulai Meja
                       </button>
-                    ) : (
-                      <span className="text-[10px] text-slate-500 font-semibold">Tidak Aktif</span>
                     )}
                   </div>
                 </div>
@@ -701,7 +931,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* Right Column: Interactive Detail & Checkout Pane (Col 5) */}
+        {/* Right Column: Interactive Detail & Checkout Pane */}
         <div className="lg:col-span-5 border-l border-[#1E293B] bg-[#111827]/80 flex flex-col justify-between max-h-[calc(100vh-210px)]">
           
           {/* Detail Tabs Header */}
@@ -746,7 +976,7 @@ export default function App() {
                   <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${
                     selectedTable.session ? 'bg-[#10B981]/15 text-[#10B981]' : 'bg-slate-800 text-slate-400'
                   }`}>
-                    {selectedTable.session ? 'AKTIF' : 'KOSONG / STANDBY'}
+                    {selectedTable.session ? 'AKTIF' : 'KOSONG'}
                   </span>
                 </div>
 
@@ -782,9 +1012,7 @@ export default function App() {
                         <RefreshCw className="w-3.5 h-3.5" /> Pindah Meja
                       </button>
                       <button 
-                        onClick={() => {
-                          logIoT(`[PAUSE] Sesi Meja ${selectedTable.number.substring(5)} dijeda sementara oleh Kasir.`);
-                        }}
+                        onClick={() => logIoT(`[PAUSE] Sesi Meja ${selectedTable.number.substring(5)} dijeda sementara.`)}
                         className="flex-1 px-3 py-2 rounded-lg border border-slate-700 hover:border-slate-600 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition flex items-center justify-center gap-1.5"
                       >
                         ⏸️ Jeda Waktu
@@ -819,7 +1047,7 @@ export default function App() {
                                   </button>
                                   <button 
                                     onClick={() => handleRemoveFBItem(order.item.id)}
-                                    className="p-1 rounded bg-red-950 text-red-400 hover:bg-red-900 ml-1"
+                                    className="p-1 rounded bg-red-955 text-red-400 hover:bg-red-900 ml-1"
                                   >
                                     <Trash2 className="w-3 h-3" />
                                   </button>
@@ -829,7 +1057,7 @@ export default function App() {
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-slate-500 italic">Belum ada pesanan F&B di meja ini. Klik Tab 'Order F&B POS' di atas untuk menambah menu.</p>
+                        <p className="text-xs text-slate-500 italic">Belum ada pesanan F&B. Klik Tab 'Order F&B POS' di atas untuk menambah.</p>
                       )}
                     </div>
 
@@ -850,35 +1078,113 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 2: F&B Menu Catalog (POS Panel) */}
+            {/* TAB 2: F&B Menu Catalog (EXPANDED PREMIUM POS) */}
             {activeTab === 'fb' && selectedTable.session && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">Katalog Menu Food & Beverage</h3>
-                  <span className="text-xs font-semibold text-[#10B981]">Ditempatkan ke {selectedTable.number}</span>
+                
+                {/* Search & Filter Header */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-emerald-400" /> Katalog Menu F&B POS
+                    </h3>
+                    <span className="text-[10px] font-bold text-[#10B981] bg-[#10B981]/10 px-2.5 py-1 rounded-full">
+                      Tujuan: {selectedTable.number}
+                    </span>
+                  </div>
+
+                  {/* Search input field */}
+                  <div className="relative">
+                    <input 
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Cari makanan, minuman, cemilan..."
+                      className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-800 bg-[#0B0F19] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#10B981] transition"
+                    />
+                    <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-2.5" />
+                  </div>
+
+                  {/* Category Visual Tabs Filter */}
+                  <div className="flex gap-1 border-b border-slate-800/80 pb-2 overflow-x-auto">
+                    <button 
+                      onClick={() => setMenuFilter('all')}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition ${
+                        menuFilter === 'all' ? 'bg-[#10B981] text-[#0B0F19]' : 'bg-[#1E293B]/40 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Semua
+                    </button>
+                    <button 
+                      onClick={() => setMenuFilter('food')}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition ${
+                        menuFilter === 'food' ? 'bg-[#10B981] text-[#0B0F19]' : 'bg-[#1E293B]/40 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      🍔 Makanan
+                    </button>
+                    <button 
+                      onClick={() => setMenuFilter('beverage')}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition ${
+                        menuFilter === 'beverage' ? 'bg-[#10B981] text-[#0B0F19]' : 'bg-[#1E293B]/40 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      🍹 Minuman
+                    </button>
+                    <button 
+                      onClick={() => setMenuFilter('snack')}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition ${
+                        menuFilter === 'snack' ? 'bg-[#10B981] text-[#0B0F19]' : 'bg-[#1E293B]/40 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      🍟 Cemilan
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {FB_MENU.map(item => (
-                    <div 
-                      key={item.id} 
-                      onClick={() => handleAddFBItem(item)}
-                      className="p-3 rounded-xl border border-slate-800 hover:border-slate-700 bg-[#151C2C]/40 hover:bg-[#151C2C]/80 cursor-pointer transition flex flex-col justify-between min-h-[100px]"
-                    >
-                      <div className="flex items-start justify-between">
-                        <span className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full ${
-                          item.category === 'food' ? 'bg-red-500/10 text-red-400' :
-                          item.category === 'beverage' ? 'bg-blue-500/10 text-blue-400' : 'bg-yellow-500/10 text-yellow-500'
-                        }`}>
-                          {item.category.toUpperCase()}
-                        </span>
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-white line-clamp-1">{item.name}</h4>
-                        <p className="text-xs font-extrabold text-[#10B981] mt-1">{formatCurrency(item.price)}</p>
-                      </div>
+                {/* Expanded Card Grid Layout */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-h-[400px] overflow-y-auto pr-1">
+                  {filteredFBMenu.length > 0 ? (
+                    filteredFBMenu.map(item => {
+                      const isOutOfStock = item.stock <= 0;
+                      return (
+                        <div 
+                          key={item.id} 
+                          onClick={() => !isOutOfStock && handleAddFBItem(item)}
+                          className={`p-3.5 rounded-xl border transition-all duration-300 flex flex-col justify-between min-h-[110px] ${
+                            isOutOfStock 
+                              ? 'border-slate-800/40 bg-slate-900/20 opacity-40 cursor-not-allowed' 
+                              : 'glass-panel border-slate-800 hover:border-[#10B981]/50 hover:bg-[#151C2C]/80 hover:scale-[1.01] hover:shadow-md hover:shadow-[#10B981]/5 cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <span className={`text-[8px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                              item.category === 'food' ? 'bg-red-500/10 text-red-400' :
+                              item.category === 'beverage' ? 'bg-blue-500/10 text-blue-400' : 'bg-yellow-500/10 text-yellow-500'
+                            }`}>
+                              {item.category.toUpperCase()}
+                            </span>
+                            
+                            {/* Stock Indicator Counter */}
+                            <div className="flex items-center gap-1 text-[9px] font-semibold">
+                              <Package className="w-3 h-3 text-slate-500" />
+                              <span className={isOutOfStock ? 'text-red-500 font-bold' : 'text-slate-400'}>
+                                {isOutOfStock ? 'HABIS' : `Stok: ${item.stock}`}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="mt-2">
+                            <h4 className="text-xs font-bold text-white leading-tight line-clamp-1">{item.name}</h4>
+                            <p className="text-xs font-black text-[#10B981] mt-1">{formatCurrency(item.price)}</p>
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="col-span-2 text-center py-10 text-slate-500 text-xs italic">
+                      Menu yang Anda cari tidak ditemukan. Coba bersihkan pencarian.
                     </div>
-                  ))}
+                  )}
                 </div>
               </div>
             )}
@@ -888,11 +1194,10 @@ export default function App() {
               <div className="space-y-5">
                 <h3 className="text-sm font-bold text-white uppercase tracking-wider">Modul Pengujian Hardware IoT</h3>
                 
-                {/* Simulated hardware state card */}
                 <div className="p-4 rounded-xl border border-slate-800 bg-[#151C2C]/60 space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-300 font-semibold">Tujuan Panel Relai:</span>
-                    <span className="text-xs font-mono bg-slate-800 px-2 py-1 rounded text-emerald-400 font-semibold">ESP32_CUE_HUB (192.168.1.200)</span>
+                    <span className="text-xs font-mono bg-slate-800 px-2 py-1 rounded text-emerald-400 font-semibold">ESP32_CUE_HUB (127.0.0.1:8080)</span>
                   </div>
                   <div className="flex items-center justify-between border-t border-slate-800/60 pt-3">
                     <span className="text-xs text-slate-300 font-semibold">Saluran Relay Lampu:</span>
@@ -909,20 +1214,15 @@ export default function App() {
                     </span>
                   </div>
                   
-                  {/* Local manual override */}
                   <div className="flex gap-3 border-t border-slate-800/60 pt-4">
                     <button 
-                      onClick={() => {
-                        logIoT(`[MANUAL-OVERRIDE] Sent FORCE ON signal to relay channel ${selectedTable.iotRelayChannel}.`);
-                      }}
+                      onClick={() => triggerIoT(selectedTable.iotRelayChannel, 'ON')}
                       className="flex-1 py-2 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-xs transition"
                     >
                       Bypass ON
                     </button>
                     <button 
-                      onClick={() => {
-                        logIoT(`[MANUAL-OVERRIDE] Sent FORCE OFF signal to relay channel ${selectedTable.iotRelayChannel}.`);
-                      }}
+                      onClick={() => triggerIoT(selectedTable.iotRelayChannel, 'OFF')}
                       className="flex-1 py-2 rounded-lg bg-red-600 text-white font-extrabold text-xs transition"
                     >
                       Bypass OFF
@@ -930,7 +1230,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Simulated Log Output Screen */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Log Komunikasi Jaringan IoT (ESP32)</h4>
@@ -942,22 +1241,18 @@ export default function App() {
                     </button>
                   </div>
                   <div className="p-3 rounded-lg border border-slate-850 bg-black/60 font-mono text-[10px] text-slate-300 h-40 overflow-y-auto space-y-1">
-                    {iotLogs.length > 0 ? (
-                      iotLogs.map((log, index) => (
-                        <div 
-                          key={index}
-                          className={`${
-                            log.includes('ESP32') ? 'text-blue-400' :
-                            log.includes('HIGH') || log.includes('ON') ? 'text-emerald-400' :
-                            log.includes('LOW') || log.includes('OFF') ? 'text-red-400 font-semibold' : 'text-slate-400'
-                          }`}
-                        >
-                          {log}
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-slate-600 italic">No logs yet. Try starting/stopping sessions.</div>
-                    )}
+                    {iotLogs.map((log, index) => (
+                      <div 
+                        key={index}
+                        className={`${
+                          log.includes('ESP32') ? 'text-blue-400' :
+                          log.includes('HIGH') || log.includes('ON') || log.includes('SINKRON') ? 'text-emerald-400' :
+                          log.includes('LOW') || log.includes('OFF') ? 'text-red-400 font-semibold' : 'text-slate-400'
+                        }`}
+                      >
+                        {log}
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -968,7 +1263,6 @@ export default function App() {
           {/* Consolidated Receipt & Checkout Footer Panel */}
           <div className="p-6 border-t border-[#1E293B] bg-[#0F172A] space-y-4">
             
-            {/* Calculation list */}
             {selectedTable.session ? (
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between">
@@ -1012,7 +1306,7 @@ export default function App() {
                   onClick={() => handleSetAvailable(selectedTableId)}
                   className="px-4 py-2 rounded-lg bg-yellow-500 hover:bg-yellow-600 text-[#0B0F19] font-extrabold text-xs transition"
                 >
-                  Set Meja Selesai Dibersihkan & Siap Digunakan
+                  Set Meja Selesai Dibersihkan
                 </button>
               </div>
             ) : (

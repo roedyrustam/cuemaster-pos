@@ -1,0 +1,8 @@
+C:\Users\roedy\.gemini\antigravity\scratch\cuemaster-pos\src-tauri\target\debug\deps\displaydoc-d30b55b4aa7af0b8.d: C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\lib.rs C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\attr.rs C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\expand.rs C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\fmt.rs
+
+C:\Users\roedy\.gemini\antigravity\scratch\cuemaster-pos\src-tauri\target\debug\deps\displaydoc-d30b55b4aa7af0b8.dll: C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\lib.rs C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\attr.rs C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\expand.rs C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\fmt.rs
+
+C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\lib.rs:
+C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\attr.rs:
+C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\expand.rs:
+C:\Users\roedy\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\displaydoc-0.2.6\src\fmt.rs:

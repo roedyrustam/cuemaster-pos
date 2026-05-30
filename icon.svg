@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="ballGlow" cx="30%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="60%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#064E3B" />
+    </radialGradient>
+    <radialGradient id="highlight" cx="25%" cy="25%" r="35%">
+      <stop offset="0%" stop-color="white" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="white" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <!-- Background/Shadow -->
+  <ellipse cx="256" cy="440" rx="160" ry="25" fill="black" opacity="0.3" />
+  <!-- Ball Body -->
+  <circle cx="256" cy="256" r="200" fill="url(#ballGlow)" stroke="#047857" stroke-width="8" />
+  <!-- Highlight -->
+  <circle cx="210" cy="210" r="130" fill="url(#highlight)" />
+  <!-- The Number/Inner Circle -->
+  <circle cx="256" cy="256" r="80" fill="white" />
+  <!-- Letter C for CueMaster -->
+  <text x="256" y="290" font-family="'Outfit', 'Inter', sans-serif" font-weight="900" font-size="100" fill="#064E3B" text-anchor="middle">8</text>
+</svg>

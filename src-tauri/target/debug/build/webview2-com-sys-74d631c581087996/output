@@ -1,0 +1,2 @@
+cargo:rustc-link-search=native=C:\Users\roedy\.gemini\antigravity\scratch\cuemaster-pos\src-tauri\target\debug\build\webview2-com-sys-74d631c581087996\out\x64
+cargo:rustc-link-lib=advapi32

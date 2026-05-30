@@ -5,6 +5,13 @@ mod db;
 mod iot;
 
 use iot::toggle_iot_relay;
+use db::{
+    get_billiard_tables, 
+    start_billiard_session, 
+    stop_billiard_session, 
+    save_fb_orders, 
+    clear_table_cleaning
+};
 
 fn main() {
     // Inisialisasi SQLite Database pada saat startup kasir desktop
@@ -18,7 +25,14 @@ fn main() {
     // Bangun dan jalankan siklus hidup Tauri Desktop
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .invoke_handler(tauri::generate_handler![toggle_iot_relay])
+        .invoke_handler(tauri::generate_handler![
+            toggle_iot_relay,
+            get_billiard_tables,
+            start_billiard_session,
+            stop_billiard_session,
+            save_fb_orders,
+            clear_table_cleaning
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
